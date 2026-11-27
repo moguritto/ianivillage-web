@@ -1,20 +1,35 @@
 # Web de ianivillage.com
 
-Copia **calcada** de ianivillage.com (26/10/2026): la web original de WordPress guardada tal cual con el plugin Simply Static, solo con las páginas elegidas. Se ve igual que la original en ordenador y en móvil.
+Web hecha a mano (27/11/2026). Sustituye a la copia de WordPress, que traía fotos, precios y textos de plantilla de otro centro. Se publica sola con GitHub Pages desde **`docs/`**: lo que se sube a `main` está en la web en uno o dos minutos.
 
-- Dirección de prueba: https://moguritto.github.io/ianivillage-web/
-- La web está en **`docs/`**. Cada página es un `index.html` dentro de una carpeta con el nombre de su dirección (`docs/index.html` es la portada).
-- Estilos, letras, fotos y vídeos están en `docs/wp-content/` y `docs/wp-includes/`, como en WordPress. No hace falta tocarlos.
+## Qué hay en `docs/`
+
+- `index.html`: la portada, solo con el contenido. Es el archivo que se toca para cambiar textos.
+- `estilo.css`: todo el diseño, compartido por todas las páginas. Los colores y tamaños están al principio, en `:root`.
+- `dia.js`: el sol que sube y se pone con el scroll y el botón de WhatsApp. Sin él la web funciona igual.
+- `img/`: ilustraciones propias (`alba.svg`, `ocaso.svg`, `noche.svg`, `estrellas.svg`), el emblema vectorizado (`emblema.svg`), la imagen para compartir (`compartir.jpg`) y los iconos.
+- `fuentes/`: Fraunces y Alegreya Sans, alojadas aquí (licencia libre OFL, ver `LICENCIAS.txt`). No se carga nada de terceros.
+- `aviso-legal/`, `politica-de-privacidad/`, `404.html`: mismas piezas y mismo estilo.
+- `home/`, `category/`, `2026/`, `media/`, `thethirdwave/`: redirecciones de direcciones antiguas a la portada.
 
 ## Cambiar un texto
 
-1. Entra en https://github.com/moguritto/ianivillage-web y abre `docs/`.
-2. Abre la página (por ejemplo `docs/index.html`) y pulsa el lápiz (**Edit this file**).
-3. Busca el texto (Ctrl+F) y cámbialo. Toca solo el texto entre `>` y `<`.
-4. Pulsa **Commit changes…** y otra vez **Commit changes**. En uno o dos minutos está en la web.
+1. Entra en https://github.com/moguritto/ianivillage-web y abre `docs/index.html`.
+2. Pulsa el lápiz (**Edit this file**), busca el texto (Ctrl+F) y cámbialo. Toca solo lo que está entre `>` y `<`.
+3. Pulsa **Commit changes…** y otra vez **Commit changes**.
 
-## Para quien mantenga la web
+## Añadir una página nueva
 
-- `scripts/calcada/build.py` + `cfg_*.py`: generan `docs/` desde el ZIP de Simply Static (direcciones relativas, sin rastreadores, formularios y widgets que necesitan servidor cambiados por WhatsApp/correo, redirecciones desde direcciones antiguas).
-- `scripts/calcada/test.cjs` y `extra.txt`: comprobación con Playwright y archivos que Elementor carga a demanda.
-- El resto de `scripts/` y `contenido/` es de la primera copia (reconstruida), ya sustituida.
+Copia `aviso-legal/index.html` como base (cabecera, pie y estilo ya vienen), cambia el contenido de `<main>` y usa las clases que ya existen en `estilo.css` (`ancho`, `cabeza`, `entrada`, `boton`, `enlace`, `oscuro`). No hace falta CSS nuevo para una página de texto.
+
+## Pendiente de confirmar por Mannu
+
+- Duración de la inmersión: la web dice cinco días (la antigua decía «7 días» en el título y «cinco» en el texto).
+- El orden de «Un día en Iani Village» es un ejemplo montado con las actividades que ya figuraban en la web.
+- Solo figura el teléfono 644 63 26 63. La web antigua mostraba además el 666 60 62 60.
+- La política de privacidad habla de formulario y boletín, que la web no tiene. Conviene ajustarla.
+- Faltan fotos reales del lugar. Hoy todo son ilustraciones.
+
+## Lo que ya no se usa
+
+`scripts/` y `contenido/` son de las copias anteriores de WordPress. La web actual no depende de ellos.
