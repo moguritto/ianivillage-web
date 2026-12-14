@@ -72,3 +72,7 @@ Copia `docs/aviso-legal/index.html` como base (cabecera, pie y estilo ya vienen)
 - Solo figura el teléfono 644 63 26 63. La web antigua mostraba además el 666 60 62 60.
 - La política de privacidad habla de formulario de contacto y boletín, que la web no tiene, menciona las actividades «de Teots» y conserva una nota de plantilla («poner un enlace a la operación de tratamiento»). Conviene ajustarla.
 - Faltan fotos reales del lugar. Hoy todo son ilustraciones.
+
+## Publicar con el dominio propio
+
+Los pasos para apuntar ianivillage.com a GitHub Pages desde IONOS (sin perder el correo) están en [`DESPLIEGUE.md`](DESPLIEGUE.md). Lo que queda por hacer, en [`PENDIENTE.md`](PENDIENTE.md).
