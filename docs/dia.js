@@ -30,5 +30,5 @@
   const pide = () => { if (!pendiente) { pendiente = true; requestAnimationFrame(pinta); } };
   addEventListener('scroll', pide, { passive: true });
   addEventListener('resize', pide, { passive: true });
-  pinta();
+  pide(); // primera pintura en el siguiente fotograma: evita un reflujo forzado al cargar
 })();
