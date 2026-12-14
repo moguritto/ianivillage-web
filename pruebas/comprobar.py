@@ -10,7 +10,8 @@ Comprueba en cada página HTML:
   - que las imágenes tienen alt, width y height,
   - que los enlaces con target="_blank" llevan rel="noopener",
   - que el JSON-LD es JSON válido,
-  - que no quedan console.log olvidados.
+  - que no quedan console.log olvidados,
+  - si la página lleva CSP en <meta>, que cada script en línea está autorizado por su hash.
   - que el texto visible está de verdad en castellano (coherente con lang="es").
 SEO de las páginas indexables (sin noindex): <title> y descripción únicos, canonical,
 Open Graph completo con og:url igual al canonical, y sitemap.xml con exactamente esas URL.
@@ -18,6 +19,8 @@ Y además: url() del CSS, robots.txt apuntando al sitemap y contraste AA de los
 pares de colores de marca definidos en :root de estilo.css.
 Devuelve código 1 si encuentra algún problema.
 """
+import base64
+import hashlib
 import json
 import re
 import sys
@@ -50,6 +53,7 @@ class Pagina(HTMLParser):
         self.canonical = None
         self.texto = []
         self._oculto = 0
+        self.csp = None
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -65,6 +69,8 @@ class Pagina(HTMLParser):
             self.titulo = True
         elif tag == "meta" and a.get("http-equiv", "").lower() == "refresh":
             self.redireccion = True
+        elif tag == "meta" and a.get("http-equiv", "").lower() == "content-security-policy":
+            self.csp = a.get("content", "")
         elif tag == "meta":
             clave = a.get("name") or a.get("property")
             if clave:
@@ -221,6 +227,13 @@ def main():
                 lengua, cuenta = idioma(parrafo)
                 if lengua != "es" and cuenta[lengua] >= 3:
                     mal(f"párrafo en «{lengua}»: {' '.join(parrafo.split())[:70]}…")
+        if p.csp is not None:
+            # Cada script en línea tiene que estar autorizado por su hash en la CSP.
+            for s in p.scripts:
+                if s.strip():
+                    h = base64.b64encode(hashlib.sha256(s.encode("utf-8")).digest()).decode()
+                    if f"'sha256-{h}'" not in p.csp:
+                        mal(f"script en línea sin su hash en la CSP: 'sha256-{h}'")
         if any("console.log" in s for s in p.scripts):
             mal("console.log olvidado")
         for img in p.imgs:
