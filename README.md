@@ -20,8 +20,12 @@ Un solo comando lanza todas:
 sh pruebas/ejecutar.sh
 ```
 
-- `pruebas/comprobar.py` (solo Python 3, sin instalar nada): HTML bien anidado, `lang="es"`, `<title>` y un único `<h1>` por página, enlaces e imágenes internos que existen, anclas (`#algo`) que apuntan a un `id` real, imágenes con `alt`, `width` y `height`, `target="_blank"` con `rel="noopener"`, JSON-LD válido, `url()` del CSS, `sitemap.xml`, `robots.txt` y ningún `console.log` olvidado.
-- `pruebas/navegador.cjs` (Node.js con [Playwright](https://playwright.dev/)): abre la portada y los textos legales en Chromium, en escritorio y en móvil, y comprueba que no hay errores de JavaScript ni recursos que fallen, que no hay desplazamiento horizontal y que el primer `Tab` lleva a «Saltar al contenido». Si Playwright no está instalado, `ejecutar.sh` la omite y lo avisa.
+- `pruebas/comprobar.py` (solo Python 3, sin instalar nada):
+  - HTML bien anidado, `lang="es"` y texto de verdad en castellano (avisa si un párrafo está en gallego o en inglés), `<title>` y un único `<h1>` por página.
+  - Enlaces e imágenes internos que existen, anclas (`#algo`) que apuntan a un `id` real, imágenes con `alt`, `width` y `height`, `target="_blank"` con `rel="noopener"`, JSON-LD válido, `url()` del CSS y ningún `console.log` olvidado.
+  - SEO de las páginas indexables: título y descripción únicos, `canonical`, Open Graph completo (con `og:url` igual al `canonical`), `sitemap.xml` con exactamente esas páginas y `robots.txt` apuntando al sitemap.
+  - Contraste AA (4,5:1) de los pares de colores de marca que usa `estilo.css`. Si se cambia un color en `:root`, la prueba avisa si deja de cumplir.
+- `pruebas/navegador.cjs` (Node.js con [Playwright](https://playwright.dev/)): abre la portada y los textos legales en Chromium a 360, 390, 768, 1280 y 1440 px de ancho y comprueba que no hay errores de JavaScript ni recursos que fallen, que nada se sale de la pantalla ni hay desplazamiento horizontal y que el primer `Tab` lleva a «Saltar al contenido». Si Playwright no está instalado, `ejecutar.sh` la omite y lo avisa.
 
 Las dos terminan con código de error si encuentran algún problema.
 

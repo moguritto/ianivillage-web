@@ -11,7 +11,11 @@ Comprueba en cada página HTML:
   - que los enlaces con target="_blank" llevan rel="noopener",
   - que el JSON-LD es JSON válido,
   - que no quedan console.log olvidados.
-Y además: url() del CSS, sitemap.xml bien formado y robots.txt.
+  - que el texto visible está de verdad en castellano (coherente con lang="es").
+SEO de las páginas indexables (sin noindex): <title> y descripción únicos, canonical,
+Open Graph completo con og:url igual al canonical, y sitemap.xml con exactamente esas URL.
+Y además: url() del CSS, robots.txt apuntando al sitemap y contraste AA de los
+pares de colores de marca definidos en :root de estilo.css.
 Devuelve código 1 si encuentra algún problema.
 """
 import json
@@ -27,6 +31,7 @@ VACIAS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "m
           "source", "track", "wbr"}
 # Etiquetas cuyo cierre es opcional en HTML.
 CIERRE_OPCIONAL = {"p", "li", "dt", "dd", "option", "tr", "td", "th", "thead", "tbody"}
+BLOQUES = {"p", "li", "h1", "h2", "h3", "h4", "td", "th", "blockquote", "figcaption"}
 
 
 class Pagina(HTMLParser):
@@ -40,6 +45,11 @@ class Pagina(HTMLParser):
         self.jsonld, self._en_jsonld, self._en_script = [], False, False
         self.scripts = []
         self.redireccion = False
+        self.noindex = False
+        self.meta = {}
+        self.canonical = None
+        self.texto = []
+        self._oculto = 0
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -55,10 +65,18 @@ class Pagina(HTMLParser):
             self.titulo = True
         elif tag == "meta" and a.get("http-equiv", "").lower() == "refresh":
             self.redireccion = True
+        elif tag == "meta":
+            clave = a.get("name") or a.get("property")
+            if clave:
+                self.meta[clave] = a.get("content", "")
+                if clave == "robots" and "noindex" in a.get("content", ""):
+                    self.noindex = True
         elif tag == "a":
             self.enlaces.append(("href", a.get("href"), a))
         elif tag == "link":
             self.enlaces.append(("href", a.get("href"), a))
+            if a.get("rel") == "canonical":
+                self.canonical = a.get("href")
         elif tag == "img":
             self.imgs.append(a)
             self.enlaces.append(("src", a.get("src"), a))
@@ -67,6 +85,10 @@ class Pagina(HTMLParser):
             if a.get("src"):
                 self.enlaces.append(("src", a["src"], a))
             self._en_jsonld = a.get("type") == "application/ld+json"
+        if tag in ("script", "style", "title"):
+            self._oculto += 1
+        if tag in BLOQUES:
+            self.texto.append("\n¶\n")  # separa párrafos para revisar el idioma de cada uno
         if tag not in VACIAS:
             self.pila.append((tag, self.getpos()[0]))
 
@@ -80,6 +102,8 @@ class Pagina(HTMLParser):
             return
         if tag == "script":
             self._en_script = self._en_jsonld = False
+        if tag in ("script", "style", "title"):
+            self._oculto = max(0, self._oculto - 1)
         while self.pila and self.pila[-1][0] != tag and self.pila[-1][0] in CIERRE_OPCIONAL:
             self.pila.pop()
         if self.pila and self.pila[-1][0] == tag:
@@ -88,10 +112,58 @@ class Pagina(HTMLParser):
             self.errores.append(f"línea {self.getpos()[0]}: </{tag}> sin abrir o mal anidado")
 
     def handle_data(self, data):
+        if not self._oculto:
+            self.texto.append(data)
         if self._en_jsonld:
             self.jsonld.append(data)
         elif self._en_script:
             self.scripts.append(data)
+
+
+# Palabras muy frecuentes de cada idioma, para saber en qué está escrito el texto.
+PALABRAS = {
+    "es": {"el", "la", "los", "las", "de", "del", "que", "y", "en", "para", "con", "por", "una", "es", "se", "al", "lo", "su", "sus"},
+    "gl": {"o", "os", "as", "da", "do", "das", "dos", "non", "unha", "coa", "polo", "pola", "ao", "nun", "artigo"},
+    "en": {"the", "and", "of", "to", "is", "with", "for", "you", "your", "this"},
+}
+
+
+def idioma(texto: str):
+    palabras = re.findall(r"[a-záéíóúüñ]+", texto.lower())
+    cuenta = {k: sum(p in v for p in palabras) for k, v in PALABRAS.items()}
+    return max(cuenta, key=cuenta.get), cuenta
+
+
+def luminancia(hexa: str):
+    hexa = hexa.lstrip("#")
+    if len(hexa) == 3:
+        hexa = "".join(c * 2 for c in hexa)
+    canales = [int(hexa[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    canales = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in canales]
+    return 0.2126 * canales[0] + 0.7152 * canales[1] + 0.0722 * canales[2]
+
+
+def contraste(a: str, b: str):
+    la, lb = sorted((luminancia(a), luminancia(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+# Pares (texto, fondo, mínimo AA) que usa de verdad estilo.css. Se puede poner un color
+# directo (#fff) o el nombre de una variable de :root.
+PARES_CONTRASTE = [
+    ("fento", "neboa", 4.5),     # texto general
+    ("musgo", "neboa", 4.5),     # texto secundario sobre niebla
+    ("musgo", "luz", 4.5),       # .duracion
+    ("musgo", "dourado", 4.5),   # .momento sobre la tarde dorada
+    ("fento", "toxo", 4.5),      # botones
+    ("fento", "#f7cb48", 4.5),   # botón al pasar el ratón
+    ("#ffffff", "fento", 4.5),   # botón flotante y «Saltar al contenido»
+    ("lua", "solpor", 4.5),      # texto sobre el anochecer
+    ("brezo", "solpor", 4.5),    # texto secundario sobre el anochecer
+    ("brezo", "noite", 4.5),
+    ("brezo", "fondo", 4.5),     # pie
+    ("lua", "fondo", 4.5),
+]
 
 
 def destino(origen: Path, url: str):
@@ -139,6 +211,16 @@ def main():
                 json.loads(bloque)
             except ValueError as e:
                 mal(f"JSON-LD no válido: {e}")
+        if not p.redireccion:
+            lengua, cuenta = idioma(" ".join(p.texto))
+            if lengua != "es":
+                mal(f"el texto parece estar en «{lengua}», no en castellano ({cuenta})")
+            elif cuenta["gl"] * 4 > cuenta["es"] or cuenta["en"] * 4 > cuenta["es"]:
+                mal(f"demasiadas palabras en otro idioma ({cuenta})")
+            for parrafo in " ".join(p.texto).split("¶"):
+                lengua, cuenta = idioma(parrafo)
+                if lengua != "es" and cuenta[lengua] >= 3:
+                    mal(f"párrafo en «{lengua}»: {' '.join(parrafo.split())[:70]}…")
         if any("console.log" in s for s in p.scripts):
             mal("console.log olvidado")
         for img in p.imgs:
@@ -161,6 +243,52 @@ def main():
                 if otra is not None and ancla not in otra.ids:
                     mal(f"ancla inexistente: {url}")
 
+    # SEO de las páginas indexables
+    indexables = {f: p for f, p in paginas.items()
+                  if not p.noindex and not p.redireccion and f.name != "404.html"}
+    vistos = {}
+    for f, p in indexables.items():
+        rel = f.relative_to(DOCS)
+        mal = lambda m: problemas.append(f"{rel}: {m}")
+        titulo = p.meta.get("og:title")
+        for clave in ("description", "og:title", "og:description", "og:url", "og:image", "og:locale", "twitter:card"):
+            if not p.meta.get(clave):
+                mal(f"falta <meta> {clave}")
+        if not p.canonical:
+            mal("falta canonical")
+        elif p.meta.get("og:url") and p.meta["og:url"] != p.canonical:
+            mal(f"og:url ({p.meta['og:url']}) distinto del canonical ({p.canonical})")
+        for clave in ("description", "og:title"):
+            valor = p.meta.get(clave)
+            if valor:
+                if (clave, valor) in vistos:
+                    mal(f"{clave} repetido con {vistos[(clave, valor)]}")
+                vistos[(clave, valor)] = rel
+    try:
+        mapa = ET.parse(DOCS / "sitemap.xml")
+        ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        en_mapa = {e.text.strip() for e in mapa.findall(".//s:loc", ns)}
+        canonicos = {p.canonical for p in indexables.values() if p.canonical}
+        for url in sorted(canonicos - en_mapa):
+            problemas.append(f"sitemap.xml: falta {url}")
+        for url in sorted(en_mapa - canonicos):
+            problemas.append(f"sitemap.xml: {url} no es una página indexable con ese canonical")
+    except (ET.ParseError, FileNotFoundError) as e:
+        problemas.append(f"sitemap.xml: {e}")
+
+    # Contraste de los colores de marca
+    hoja = (DOCS / "estilo.css").read_text(encoding="utf-8")
+    raiz = re.search(r":root\s*\{(.*?)\}", hoja, re.S).group(1)
+    colores = dict(re.findall(r"--([\w-]+)\s*:\s*(#[0-9a-fA-F]{3,6})", raiz))
+    for texto, fondo, minimo in PARES_CONTRASTE:
+        a, b = (c if c.startswith("#") else colores.get(c) for c in (texto, fondo))
+        if not a or not b:
+            problemas.append(f"estilo.css: no encuentro el color {texto if not a else fondo}")
+            continue
+        r = contraste(a, b)
+        if r < minimo:
+            problemas.append(f"contraste {texto} sobre {fondo}: {r:.2f}:1 (mínimo {minimo}:1)")
+
     for css in DOCS.rglob("*.css"):
         texto = css.read_text(encoding="utf-8")
         for url in re.findall(r"url\(\s*['\"]?([^'\")]+)", texto):
@@ -173,12 +301,8 @@ def main():
         if "console.log" in js.read_text(encoding="utf-8"):
             problemas.append(f"{js.relative_to(DOCS)}: console.log olvidado")
 
-    try:
-        ET.parse(DOCS / "sitemap.xml")
-    except (ET.ParseError, FileNotFoundError) as e:
-        problemas.append(f"sitemap.xml: {e}")
     robots = DOCS / "robots.txt"
-    if not robots.exists() or "Sitemap:" not in robots.read_text(encoding="utf-8"):
+    if not robots.exists() or "Sitemap: https://ianivillage.com/sitemap.xml" not in robots.read_text(encoding="utf-8"):
         problemas.append("robots.txt: falta o no indica el sitemap")
 
     if problemas:
